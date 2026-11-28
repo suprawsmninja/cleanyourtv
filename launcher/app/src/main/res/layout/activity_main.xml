@@ -149,7 +149,7 @@
         <LinearLayout
             android:id="@+id/heroDots"
             android:layout_width="wrap_content"
-            android:layout_height="6dp"
+            android:layout_height="8dp"
             android:layout_marginStart="4dp"
             android:layout_marginTop="16dp"
             android:orientation="horizontal"
