@@ -1136,7 +1136,17 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         } else {
             // Still on screen (the quick panel was over it, or Home was already in front): the tiles are current,
             // so only go back to the first one; rebuilding would replay the entrance animation for nothing.
-            grid.post(() -> focusTile(0));
+            grid.post(() -> {
+                focusTile(0);
+                // Home again with the header already showing a slide: straight back to the Watch pill, without
+                // waiting for the next slide to turn (focus jumping later, mid-browse, felt like a glitch).
+                if (headerFirst && heroPill != null && heroPill.getVisibility() == View.VISIBLE) {
+                    headerFirst = false;
+                    heroPill.postDelayed(() -> {
+                        if (grid.hasFocus() && lastFocused < COLUMNS && heroPill.isShown()) heroPill.requestFocus();
+                    }, 200);
+                }
+            });
         }
     }
 
@@ -2288,6 +2298,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         paint.setShader(new LinearGradient(0, 0, 0, h,
                 new int[]{0x00060406, 0x00060406, 0xDB060406, 0xFF060406}, new float[]{0f, 0.28f, 0.58f, 0.76f},
                 Shader.TileMode.CLAMP));
+        canvas.drawRect(0, 0, w, h, paint);
+        // The top bar's corner (weather pill, round buttons): a soft shade so they hold up over bright artwork.
+        paint.setShader(new android.graphics.RadialGradient(rtl ? 0 : w, 0, w * 0.5f,
+                new int[]{0x99060406, 0x4D060406, 0x00060406}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         BitmapDrawable scrim = new BitmapDrawable(getResources(), bmp);
         scrim.setGravity(Gravity.FILL);
