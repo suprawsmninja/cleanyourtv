@@ -189,6 +189,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private ImageView heroLogo;
     private TextView heroPill;
     private String heroPillPackage;
+    /** The current slide's title in its app (Watch Now's shelf), or null to open the app's home. */
+    private String heroPillLink;
     /** Where the shelf's bottom edge sits, so a taller or shorter logo grows the shelf upwards. */
     private float heroBottom;
     /** setHeaderMode: whether the apps are lowered under a focused header, by how much; and whether Home should open on the header. */
@@ -2176,6 +2178,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroPill.setText(getString(R.string.slide_watch_on, service));
         heroPill.setVisibility(View.VISIBLE);
         heroPillPackage = s.pkg.isEmpty() ? null : s.pkg;
+        heroPillLink = s.link.isEmpty() ? null : s.link;
         drawDots(Math.min(count, 12), index);
         // Home opens on the header, as Disney+ does, once there is a slide to show.
         if (headerFirst && grid.hasFocus() && lastFocused < COLUMNS) {
@@ -2215,7 +2218,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         TextView pill = new TextView(this);
         pill.setTextColor(0xFFFFFFFF);
         pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pill.setTypeface(UiFont.get(this, R.string.font_medium));
         pill.setLetterSpacing(0.04f);
         pill.setPadding((int) (22 * density), (int) (10 * density), (int) (22 * density), (int) (10 * density));
         GradientDrawable rest = new GradientDrawable();
@@ -2235,6 +2238,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         pill.setOnClickListener(v -> {
             String pkg = heroPillPackage != null ? heroPillPackage : adapter.packageAt(Math.max(0, lastFocused));
+            if (heroPillLink != null && pkg != null) {
+                try {   // straight to the title, as Watch Now's cards do
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(heroPillLink)).setPackage(pkg)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return;
+                } catch (RuntimeException e) {
+                    android.util.Log.w("TvHome", "slide link failed: " + e);
+                }
+            }
             Intent i = pkg == null ? null : getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
             if (i == null && pkg != null) i = getPackageManager().getLaunchIntentForPackage(pkg);
             if (i != null) open(i);
@@ -2370,19 +2382,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             for (int i = 0; i < count; i++) {
                 View dot = new View(this);
                 GradientDrawable bg = new GradientDrawable();
-                bg.setCornerRadius(3 * density);
+                bg.setCornerRadius(4 * density);
                 dot.setBackground(bg);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (6 * density), (int) (6 * density));
-                if (i > 0) lp.leftMargin = (int) (6 * density);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (8 * density), (int) (8 * density));
+                if (i > 0) lp.leftMargin = (int) (7 * density);
                 heroDots.addView(dot, lp);
             }
         }
         for (int i = 0; i < count; i++) {
             View dot = heroDots.getChildAt(rtlAppGrid ? count - 1 - i : i);
             boolean on = i == position;
-            ((GradientDrawable) dot.getBackground()).setColor(on ? 0xFFFFFFFF : 0x4DFFFFFF);
+            ((GradientDrawable) dot.getBackground()).setColor(on ? 0xFFFFFFFF : 0x80FFFFFF);
             ViewGroup.LayoutParams lp = dot.getLayoutParams();
-            int w = (int) ((on ? 20 : 6) * density);
+            int w = (int) ((on ? 26 : 8) * density);
             if (lp.width != w) {
                 lp.width = w;
                 dot.setLayoutParams(lp);

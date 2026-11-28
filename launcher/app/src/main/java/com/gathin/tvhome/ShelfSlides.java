@@ -44,6 +44,8 @@ final class ShelfSlides {
     static final class Slide {
         /** logo: a transparent title logo (content uri) or null; meta: "2026 · Drama"; pkg: the app that has it. */
         final String title, image, logo, meta, service, pkg;
+        /** A web address the app opens straight at this title, or "" to open the app. */
+        String link = "";
 
         Slide(String title, String image, String logo, String meta, String service, String pkg) {
             this.title = title;
@@ -288,11 +290,15 @@ final class ShelfSlides {
         try (Cursor c = activity.getContentResolver().query(Uri.withAppendedPath(SLIDES, pkg), null, null, null, null)) {
             if (c == null) return out;
             int iTitle = c.getColumnIndex("title"), iImage = c.getColumnIndex("image"), iLogo = c.getColumnIndex("logo"),
-                    iMeta = c.getColumnIndex("meta"), iService = c.getColumnIndex("service"), iPkg = c.getColumnIndex("package");
+                    iMeta = c.getColumnIndex("meta"), iService = c.getColumnIndex("service"), iPkg = c.getColumnIndex("package"),
+                    iLink = c.getColumnIndex("link");
             while (c.moveToNext()) {
                 String image = iImage < 0 ? null : c.getString(iImage);
-                if (image != null) out.add(new Slide(col(c, iTitle), image, iLogo < 0 ? null : c.getString(iLogo),
-                        col(c, iMeta), col(c, iService), col(c, iPkg)));
+                if (image == null) continue;
+                Slide s = new Slide(col(c, iTitle), image, iLogo < 0 ? null : c.getString(iLogo),
+                        col(c, iMeta), col(c, iService), col(c, iPkg));
+                s.link = col(c, iLink);
+                out.add(s);
             }
         } catch (RuntimeException e) {
             Log.d(TAG, "no slides for " + pkg + ": " + e);
