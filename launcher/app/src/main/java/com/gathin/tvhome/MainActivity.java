@@ -570,10 +570,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cinematic && getResources().getBoolean(R.bool.shelf_slides)) {
             slides = new ShelfSlides(this, root, ambient, this::onSlide);   // above the glow: the art stays untinted
             heroLogo = new ImageView(this);
-            heroLogo.setAdjustViewBounds(true);
-            heroLogo.setScaleType(ImageView.ScaleType.FIT_START);
-            heroLogo.setMaxWidth(getResources().getDisplayMetrics().widthPixels * 2 / 5);
-            heroLogo.setMaxHeight((int) (130 * density));
+            heroLogo.setScaleType(ImageView.ScaleType.FIT_START);   // sized per logo in ShelfSlides.fitLogo
             heroLogo.setVisibility(View.GONE);
             LinearLayout heroGroup = (LinearLayout) hero;
             // One fixed-height slot for the title, logo or text, sitting on its bottom edge: whatever the logo's shape,
@@ -2088,6 +2085,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroLabel = label;
         heroName.setText(label);
         if (!cinematic) return;
+        // A slide's title change may be mid-fade: an app's own header never waits on it.
+        if (heroLogo != null && heroLogo.getParent() instanceof View) {
+            View slot = (View) heroLogo.getParent();
+            slot.animate().cancel();
+            slot.setAlpha(1f);
+        }
+        heroMeta.animate().cancel();
+        heroMeta.setAlpha(1f);
         if (slides != null && slides.showing()) {
             showSlideInHero(slides.slide(), slides.index(), slides.count());
             return;
@@ -2155,7 +2160,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroArt.animate().alpha(0f).setDuration(300).start();
         heroArtKey = null;
         if (heroLabel == null) return;
-        showSlideInHero(slide, index, count);
+        // The title and its line change with the picture, at the middle of its 900ms crossfade, never over the
+        // previous title's art.
+        View titleSlot = heroLogo != null && heroLogo.getParent() instanceof View ? (View) heroLogo.getParent() : null;
+        if (!animations || reducedMotion || titleSlot == null || !titleSlot.isShown()) {
+            showSlideInHero(slide, index, count);
+            return;
+        }
+        View[] words = {titleSlot, heroMeta};
+        for (View v : words) v.animate().cancel();
+        titleSlot.animate().alpha(0f).setDuration(380).start();
+        heroMeta.animate().alpha(0f).setDuration(380).withEndAction(() -> {
+            if (slides != null && slides.showing()) showSlideInHero(slide, index, count);
+            for (View v : words) v.animate().alpha(1f).setDuration(420).start();
+        }).start();
     }
 
     /**

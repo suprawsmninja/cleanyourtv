@@ -168,6 +168,7 @@ final class ShelfSlides {
         into.setTag(uri);
         Bitmap hit = uri == null ? null : bitmaps.get(uri);
         if (uri == null || hit != null) {
+            fitLogo(into, hit);
             into.setImageBitmap(hit);
             if (hit == null) missing.run();
             return;
@@ -184,10 +185,39 @@ final class ShelfSlides {
             main.post(() -> {
                 if (done != null) bitmaps.put(uri, done);
                 if (!uri.equals(into.getTag())) return;
+                fitLogo(into, done);
                 into.setImageBitmap(done);
                 if (done == null) missing.run();
             });
         });
+    }
+
+    /**
+     * Title logos come in every shape, from a tall stacked crest to a thin strip. Each gets about the same area on
+     * screen (a 300 x 100dp box's worth), no taller than 110dp, no shorter than 52dp, no wider than 440dp, so a wide
+     * one doesn't shrink to a sliver and a tall one doesn't crowd the line above.
+     */
+    static void fitLogo(ImageView into, Bitmap bmp) {
+        ViewGroup.LayoutParams lp = into.getLayoutParams();
+        if (lp == null) return;
+        if (bmp == null || bmp.getWidth() <= 0 || bmp.getHeight() <= 0) {
+            lp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            into.setLayoutParams(lp);
+            return;
+        }
+        float d = into.getResources().getDisplayMetrics().density;
+        float aspect = (float) bmp.getWidth() / bmp.getHeight();
+        float h = (float) Math.sqrt(30000f / aspect);
+        h = Math.max(52f, Math.min(110f, h));
+        float w = h * aspect;
+        if (w > 440f) {
+            w = 440f;
+            h = w / aspect;
+        }
+        lp.width = Math.round(w * d);
+        lp.height = Math.round(h * d);
+        into.setLayoutParams(lp);
     }
 
     /** Re-queries an app that had no slides, keeping it the focused one. */
