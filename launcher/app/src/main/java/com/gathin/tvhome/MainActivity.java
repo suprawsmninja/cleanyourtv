@@ -2156,6 +2156,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     /** A new slide: its title takes the name's place, the app's name moves to the line under it. */
     private void onSlide(ShelfSlides.Slide slide, int index, int count) {
+        shadeCorner(slide.cornerLuma);
         heroArt.animate().cancel();
         heroArt.animate().alpha(0f).setDuration(300).start();
         heroArtKey = null;
@@ -2310,6 +2311,31 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         shade.setAlpha(scrimPercent * 255 / 100);
         scrim.setBackground(shade);
         scrim.setVisibility(View.VISIBLE);
+        // Over bright art the top bar's corner gets a deeper shade, so the weather and buttons always read.
+        if (scrim.getParent() instanceof ViewGroup) {
+            ViewGroup parent = (ViewGroup) scrim.getParent();
+            cornerBoost = new View(this);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+            g.setColors(new int[]{0x8C060406, 0x4D060406, 0x00060406});
+            g.setGradientCenter(getResources().getBoolean(R.bool.rtl_menu_bar) ? 0f : 1f, 0f);
+            g.setGradientRadius(560 * density);
+            cornerBoost.setBackground(g);
+            cornerBoost.setAlpha(0f);
+            cornerBoost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            parent.addView(cornerBoost, parent.indexOfChild(scrim) + 1, scrim.getLayoutParams());
+        }
+    }
+
+    private View cornerBoost;
+
+    /** Deepens the corner shade when the art under it is bright (luminance over about 0.45). */
+    private void shadeCorner(float luma) {
+        if (cornerBoost == null) return;
+        float target = Math.max(0f, Math.min(1f, (luma - 0.35f) / 0.2f));
+        cornerBoost.animate().cancel();
+        if (!animations || reducedMotion) cornerBoost.setAlpha(target);
+        else cornerBoost.animate().alpha(target).setDuration(600).start();
     }
 
     /**
@@ -2354,6 +2380,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         heroArtKey = key;
         final Bitmap next = art;
+        shadeCorner(ShelfSlides.cornerLuma(art));
         if (!animations || reducedMotion || heroArt.getAlpha() == 0f) {
             heroArt.setImageBitmap(next);
             fadeHeroArt(600);

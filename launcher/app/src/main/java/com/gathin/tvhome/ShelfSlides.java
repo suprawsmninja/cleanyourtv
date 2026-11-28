@@ -46,6 +46,8 @@ final class ShelfSlides {
         final String title, image, logo, meta, service, pkg;
         /** A web address the app opens straight at this title, or "" to open the app. */
         String link = "";
+        /** How bright the art is under the top bar's right-hand corner, 0..1 (set when it is shown). */
+        float cornerLuma;
 
         Slide(String title, String image, String logo, String meta, String service, String pkg) {
             this.title = title;
@@ -192,9 +194,25 @@ final class ShelfSlides {
         });
     }
 
+    /** Average luminance of the art's top-right corner (right 45%, top 30%), where the weather and buttons sit. */
+    static float cornerLuma(Bitmap bmp) {
+        if (bmp == null || bmp.getWidth() < 8 || bmp.getHeight() < 8 || bmp.getConfig() == Bitmap.Config.HARDWARE) return 0f;
+        int w = bmp.getWidth(), h = bmp.getHeight();
+        double sum = 0;
+        int n = 0;
+        for (int y = 0; y < 10; y++) {
+            for (int x = 0; x < 16; x++) {
+                int px = bmp.getPixel(Math.min(w - 1, (int) (w * (0.55 + 0.45 * x / 16.0))), Math.min(h - 1, (int) (h * 0.30 * y / 10.0)));
+                sum += (0.2126 * ((px >> 16) & 255) + 0.7152 * ((px >> 8) & 255) + 0.0722 * (px & 255)) / 255.0;
+                n++;
+            }
+        }
+        return (float) (sum / n);
+    }
+
     /**
      * Title logos come in every shape, from a tall stacked crest to a thin strip. Each gets about the same area on
-     * screen (a 300 x 100dp box's worth), no taller than 110dp, no shorter than 52dp, no wider than 440dp, so a wide
+     * screen (a 240 x 100dp box's worth), no taller than 104dp (64dp for a wordmark over 5:1), no shorter than 48dp, no wider than 400dp, so a wide
      * one doesn't shrink to a sliver and a tall one doesn't crowd the line above.
      */
     static void fitLogo(ImageView into, Bitmap bmp) {
@@ -208,11 +226,12 @@ final class ShelfSlides {
         }
         float d = into.getResources().getDisplayMetrics().density;
         float aspect = (float) bmp.getWidth() / bmp.getHeight();
-        float h = (float) Math.sqrt(30000f / aspect);
-        h = Math.max(52f, Math.min(110f, h));
+        float h = (float) Math.sqrt(24000f / aspect);
+        // A long, short wordmark stays a line of type; a stacked crest may stand taller.
+        h = Math.max(48f, Math.min(aspect > 5f ? 64f : 104f, h));
         float w = h * aspect;
-        if (w > 440f) {
-            w = 440f;
+        if (w > 400f) {
+            w = 400f;
             h = w / aspect;
         }
         lp.width = Math.round(w * d);
@@ -302,6 +321,7 @@ final class ShelfSlides {
             b.animate().alpha(0f).setDuration(900).start();
         }
         topShown = !topShown;
+        s.cornerLuma = cornerLuma(bmp);
         listener.onSlide(s, index, current.size());
         main.removeCallbacks(advance);
         if (!paused) main.postDelayed(advance, SLIDE_MS);
