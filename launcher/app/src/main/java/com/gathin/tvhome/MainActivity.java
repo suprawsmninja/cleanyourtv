@@ -2312,8 +2312,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         // The top bar's corner (weather pill, round buttons): a soft shade so they hold up over bright artwork.
-        paint.setShader(new android.graphics.RadialGradient(rtl ? 0 : w, 0, w * 0.5f,
-                new int[]{0x99060406, 0x4D060406, 0x00060406}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+        paint.setShader(new android.graphics.RadialGradient(rtl ? 0 : w, 0, w * 0.56f,
+                new int[]{0xC2060406, 0x75060406, 0x00060406}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         BitmapDrawable scrim = new BitmapDrawable(getResources(), bmp);
         scrim.setGravity(Gravity.FILL);
