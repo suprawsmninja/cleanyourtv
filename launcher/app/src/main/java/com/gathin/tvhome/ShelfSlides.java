@@ -230,8 +230,9 @@ final class ShelfSlides {
         // A long, short wordmark stays a line of type; a stacked crest may stand taller.
         h = Math.max(48f, Math.min(aspect > 5f ? 64f : 104f, h));
         float w = h * aspect;
-        if (w > 400f) {
-            w = 400f;
+        float maxW = aspect > 5f ? 340f : 400f;   // a long wordmark reads as loud as a crest well before 400dp
+        if (w > maxW) {
+            w = maxW;
             h = w / aspect;
         }
         lp.width = Math.round(w * d);
