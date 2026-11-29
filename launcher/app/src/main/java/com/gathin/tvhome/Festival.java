@@ -17,6 +17,12 @@ final class Festival {
 
     static final Festival NONE = new Festival("", null, "", 0);
 
+    /** The Christmas skin (tvhome fork): only the accent and, from Christmas Eve, the greeting; no icons swapped. */
+    static final String CHRISTMAS = "christmas";
+
+    /** Christmas red, its accent when the theme names no colour. */
+    static final int CHRISTMAS_RED = 0xFFE5534B;
+
     /** Warm diya gold, the accent when a theme names a festival but no colour. */
     static final int DEFAULT_ACCENT = 0xFFFFB23C;
 
@@ -34,6 +40,10 @@ final class Festival {
     final String greeting;
     /** Focus glow colour as 0xAARRGGBB, or 0 for {@link #DEFAULT_ACCENT}. */
     final int accent;
+    /** First day the skin shows, inclusive; null for straight away. Set only by {@link #auto}. */
+    LocalDate from;
+    /** Chosen by the date (auto_seasons) rather than named by the theme. */
+    boolean auto;
 
     private Festival(String name, LocalDate until, String greeting, int accent) {
         this.name = name;
@@ -63,12 +73,48 @@ final class Festival {
 
     /** Whether the skin shows today. */
     boolean active(LocalDate today) {
-        return !name.isEmpty() && (until == null || !today.isAfter(until));
+        return !name.isEmpty() && (from == null || !today.isBefore(from)) && (until == null || !today.isAfter(until));
+    }
+
+    /**
+     * tvhome fork (theme key auto_seasons): the season showing today or coming next, so the skin switches itself on
+     * and off around the dates. Halloween from 20 to 31 October, Christmas from 1 to 26 December.
+     */
+    static Festival auto(LocalDate today) {
+        int y = today.getYear();
+        LocalDate[][] windows = {
+                {LocalDate.of(y, 10, 20), LocalDate.of(y, 10, 31)},
+                {LocalDate.of(y, 12, 1), LocalDate.of(y, 12, 26)},
+                {LocalDate.of(y + 1, 10, 20), LocalDate.of(y + 1, 10, 31)},
+        };
+        String[] names = {HALLOWEEN, CHRISTMAS, HALLOWEEN};
+        for (int i = 0; i < windows.length; i++) {
+            if (today.isAfter(windows[i][1])) continue;
+            Festival f = new Festival(names[i], windows[i][1], "", 0);
+            f.from = windows[i][0];
+            f.auto = true;
+            return f;
+        }
+        return NONE;
+    }
+
+    boolean isChristmas() {
+        return CHRISTMAS.equals(name);
     }
 
     /** The greeting to show while active, or "" to keep the normal time-of-day greeting. */
     String greetingText(Resources res) {
+        return greetingText(res, LocalDate.now());
+    }
+
+    String greetingText(Resources res, LocalDate today) {
         if (!greeting.isEmpty()) return greeting;
+        // A season chosen by the date keeps the time-of-day greeting until the day itself.
+        if (auto && isHalloween() && today.getDayOfMonth() != 31) return "";
+        if (isChristmas()) {
+            return today.getMonthValue() == 12 && today.getDayOfMonth() >= 24 || !auto
+                    ? res.getString(R.string.festival_christmas_greeting) : "";
+        }
         switch (name) {
             case "dussehra":
                 return res.getString(R.string.festival_dussehra_greeting);
@@ -83,7 +129,7 @@ final class Festival {
 
     int accentColor() {
         if (accent != 0) return accent;
-        return isHalloween() ? PUMPKIN : DEFAULT_ACCENT;
+        return isHalloween() ? PUMPKIN : isChristmas() ? CHRISTMAS_RED : DEFAULT_ACCENT;
     }
 
     /** Whether this is the Halloween skin rather than the diya, bell and marigold. */

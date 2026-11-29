@@ -716,6 +716,8 @@ final class Config {
         // but launchers before it ignore the key, so a theme can carry it without older ones showing the diya skin.
         Festival festival = json == null ? Festival.NONE : Festival.parse(festivalName(json),
                 string(json, "festival_until", ""), string(json, "greeting", ""), string(json, "accent_color", ""));
+        // tvhome fork: auto_seasons picks Halloween or Christmas by the date when the theme names no festival.
+        if (festival == Festival.NONE && json != null && bool(json, "auto_seasons", false)) festival = Festival.auto(java.time.LocalDate.now());
 
         return new Config(dock, fillDock, hidden, libraryApps, libraryExcludedApps, liveTv, liveTvAction, liveTvInputId, packageMap(launchActions), packageMap(appLabels),
                 packageMap(appBanners), panelService, panelAction, panelExtra, coocaaSources, inputAction, inputSources, inputUriScheme, Math.max(1, columns),

@@ -68,4 +68,20 @@ public class FestivalTest {
         assertFalse(Festival.parse("onam", "", "", "").isHalloween());
         assertFalse(Festival.NONE.isHalloween());
     }
+
+    @Test
+    public void autoSeasonsSwitchThemselvesOnAndOff() {
+        java.time.LocalDate nov29 = java.time.LocalDate.of(2026, 11, 29);
+        Festival next = Festival.auto(nov29);
+        assertTrue(next.isChristmas());
+        assertFalse(next.active(nov29));
+        assertTrue(next.active(java.time.LocalDate.of(2026, 12, 1)));
+        assertTrue(next.active(java.time.LocalDate.of(2026, 12, 26)));
+        assertFalse(next.active(java.time.LocalDate.of(2026, 12, 27)));
+        Festival after = Festival.auto(java.time.LocalDate.of(2026, 12, 27));
+        assertTrue(after.isHalloween());
+        assertTrue(after.active(java.time.LocalDate.of(2027, 10, 25)));
+        assertFalse(after.active(java.time.LocalDate.of(2027, 10, 19)));
+        assertTrue(Festival.auto(java.time.LocalDate.of(2026, 10, 31)).isHalloween());
+    }
 }

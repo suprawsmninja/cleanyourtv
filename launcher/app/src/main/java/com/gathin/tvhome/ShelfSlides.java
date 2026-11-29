@@ -46,6 +46,10 @@ final class ShelfSlides {
         final String title, image, logo, meta, service, pkg;
         /** A web address the app opens straight at this title, or "" to open the app. */
         String link = "";
+        /** A small line over the title ("New episode", "Friday movie night"), or "". */
+        String kicker = "";
+        /** One of the moment's picks the slideshow opens on, ahead of the everyday mix. */
+        boolean lead;
         /** How bright the art is under the top bar's right-hand corner, 0..1 (set when it is shown). */
         float cornerLuma;
 
@@ -280,8 +284,14 @@ final class ShelfSlides {
             fadeOut();
             return;
         }
-        // A different start for each visit, as tvOS does, so the same title is not always first.
-        index = (int) ((SystemClock.elapsedRealtime() / SLIDE_MS) % list.size());
+        // A different start for each visit, as tvOS does, so the same title is not always first. The moment's picks
+        // come first, though: one with its own line (a new episode, movie night) opens the show; otherwise the
+        // visit starts somewhere among the picks.
+        int leads = 0;
+        while (leads < list.size() && list.get(leads).lead) leads++;
+        long turn = SystemClock.elapsedRealtime() / SLIDE_MS;
+        if (!list.get(0).kicker.isEmpty()) index = 0;
+        else index = (int) (turn % (leads > 0 ? leads : list.size()));
         showSlide(gen);
     }
 
@@ -342,13 +352,15 @@ final class ShelfSlides {
             if (c == null) return out;
             int iTitle = c.getColumnIndex("title"), iImage = c.getColumnIndex("image"), iLogo = c.getColumnIndex("logo"),
                     iMeta = c.getColumnIndex("meta"), iService = c.getColumnIndex("service"), iPkg = c.getColumnIndex("package"),
-                    iLink = c.getColumnIndex("link");
+                    iLink = c.getColumnIndex("link"), iKicker = c.getColumnIndex("kicker"), iLead = c.getColumnIndex("lead");
             while (c.moveToNext()) {
                 String image = iImage < 0 ? null : c.getString(iImage);
                 if (image == null) continue;
                 Slide s = new Slide(col(c, iTitle), image, iLogo < 0 ? null : c.getString(iLogo),
                         col(c, iMeta), col(c, iService), col(c, iPkg));
                 s.link = col(c, iLink);
+                s.kicker = col(c, iKicker);
+                s.lead = iLead >= 0 && c.getInt(iLead) == 1;
                 out.add(s);
             }
         } catch (RuntimeException e) {

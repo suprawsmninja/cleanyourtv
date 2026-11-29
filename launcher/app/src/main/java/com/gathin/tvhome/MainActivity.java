@@ -153,6 +153,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The top shelf: heroName, plus the cinematic shelf's "Last opened" line and dock position dots. */
     private View hero;
     private TextView heroMeta;
+    /** tvhome fork: the slide's small line over its title, e.g. NEW EPISODE; only with shelf_slides. */
+    private TextView heroKicker;
     private LinearLayout heroDots;
     /** Cinematic top shelf (config.xml, cinematic_home): the focused dock app's artwork behind a larger shelf. */
     private boolean cinematic;
@@ -582,6 +584,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
             titleSlot.addView(heroLogo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
+            // A small line over the title for the moment's picks ("NEW EPISODE", "FRIDAY MOVIE NIGHT"), top of the slot.
+            heroKicker = new TextView(this);
+            heroKicker.setTextColor(0xF2FFFFFF);
+            heroKicker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+            heroKicker.setLetterSpacing(0.14f);
+            heroKicker.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            heroKicker.setShadowLayer(10f, 0f, 1f, 0x99000000);
+            heroKicker.setSingleLine(true);
+            heroKicker.setVisibility(View.GONE);
+            titleSlot.addView(heroKicker, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
+            // It sits just over whichever title shows, logo or text, however tall that is.
+            View.OnLayoutChangeListener overTitle = (v, l, t, r, b, ol, ot, or, ob) -> placeKicker();
+            heroLogo.addOnLayoutChangeListener(overTitle);
+            heroName.addOnLayoutChangeListener(overTitle);
             heroGroup.addView(titleSlot, at, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (140 * density)));
             heroPill = buildHeroPill();
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -2099,6 +2116,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         if (heroPill != null) heroPill.setVisibility(View.GONE);
         if (heroLogo != null) heroLogo.setVisibility(View.GONE);
+        if (heroKicker != null) heroKicker.setVisibility(View.GONE);
         heroName.setVisibility(View.VISIBLE);
         heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 68f);
         if (heroDotsShown) heroDots.setVisibility(View.VISIBLE);
@@ -2177,6 +2195,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }).start();
     }
 
+    /** The kicker line just above the visible title, within the title's fixed slot. */
+    private void placeKicker() {
+        if (heroKicker == null) return;
+        View title = heroLogo.getVisibility() == View.VISIBLE ? heroLogo : heroName;
+        int h = title.getVisibility() == View.VISIBLE ? title.getHeight() : 0;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) heroKicker.getLayoutParams();
+        int want = Math.min(h + (int) (10 * density), (int) (140 * density) - heroKicker.getHeight());
+        if (lp.bottomMargin != want) {
+            lp.bottomMargin = Math.max(0, want);
+            heroKicker.post(() -> heroKicker.setLayoutParams(lp));
+        }
+    }
+
     /**
      * Disney+'s header: the title's logo (or its name), "Netflix · 2026 · Drama", a Watch pill and a dot per slide.
      * On Watch Now's tile the service is the slide's own; on a service's tile, that service.
@@ -2188,6 +2219,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         heroName.setTextSize(TypedValue.COMPLEX_UNIT_SP, s.title.length() > 18 ? 44f : 68f);   // when there's no logo
         heroName.setVisibility(View.GONE);
         heroLogo.setVisibility(View.VISIBLE);
+        heroKicker.setText(s.kicker.toUpperCase(Locale.getDefault()));
+        heroKicker.setVisibility(s.kicker.isEmpty() ? View.GONE : View.VISIBLE);
         slides.loadLogo(s.logo, heroLogo, () -> {
             heroLogo.setVisibility(View.GONE);
             heroName.setVisibility(View.VISIBLE);
@@ -3413,6 +3446,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * Settings that floats up.
      */
     private void applyFestiveSkin(TextView inputs, TextView settings) {
+        if (festival.isChristmas()) return;   // Christmas is the accent and the art; the pills keep their icons
         if (festival.isHalloween()) {
             SpookyIconDrawable bat = new SpookyIconDrawable(getResources(), density, SpookyIconDrawable.BAT);
             SpookyIconDrawable ghost = new SpookyIconDrawable(getResources(), density, SpookyIconDrawable.GHOST);
