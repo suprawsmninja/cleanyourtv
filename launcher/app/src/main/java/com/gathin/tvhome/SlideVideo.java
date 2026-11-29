@@ -177,7 +177,7 @@ final class SlideVideo {
                 + "<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}"
                 + "iframe{position:absolute;border:0;pointer-events:none}</style></head><body>"
                 + "<iframe id='f' allow='autoplay; encrypted-media' src='" + src + "'></iframe><script>"
-                + "var f=document.getElementById('f'),heard=false,done=false;"
+                + "var f=document.getElementById('f'),heard=false,done=false,dur=0,rewound=false,over=false;"
                 + "function fit(){var W=innerWidth,H=innerHeight,w=Math.max(W,H*16/9)*1.2,h=w*9/16;f.style.width=w+'px';"
                 + "f.style.height=h+'px';f.style.left=(W-w)/2+'px';f.style.top=(H-h)/2+'px';}"
                 + "fit();addEventListener('resize',fit);"
@@ -185,12 +185,17 @@ final class SlideVideo {
                 + "function hello(){if(heard)return;send({event:'listening',id:1,channel:'widget'});setTimeout(hello,400);}"
                 + "f.onload=hello;"
                 + "function state(s){if(s==1&&!done){done=true;send({event:'command',func:'mute',args:[]});Card.playing();}"
-                + "if(s==0)Card.ended();}"
+                + "if(s==0&&!over){over=true;Card.ended();}}"
                 + "addEventListener('message',function(e){var d;try{d=JSON.parse(e.data)}catch(x){return}"
                 + "if(d.event=='readyToListen'){send({event:'listening',id:1,channel:'widget'});return;}heard=true;"
                 + "if(d.event=='onReady'){send({event:'command',func:'mute',args:[]});send({event:'command',func:'playVideo',args:[]});}"
                 + "if(d.event=='onStateChange')state(d.info);"
                 + "if(d.event=='infoDelivery'&&d.info&&d.info.playerState!==undefined)state(d.info.playerState);"
+                // Short clip: from near its start rather than 10 s in. Any clip: done a few seconds before its end
+                // (end cards), so it never runs out mid-slide.
+                + "if(d.info&&d.info.duration>0)dur=d.info.duration;"
+                + "if(dur&&dur<25&&!rewound){rewound=true;send({event:'command',func:'seekTo',args:[1,true]});}"
+                + "if(d.event=='infoDelivery'&&d.info&&d.info.currentTime>0&&dur&&d.info.currentTime>dur-3&&!over){over=true;Card.ended();}"
                 + "if(d.event=='onError')Card.failed(''+d.info);});"
                 + "</script></body></html>";
     }
