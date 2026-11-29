@@ -24,7 +24,7 @@ final class SlideVideo {
     /** Where the player says it is embedded: YouTube refuses an embed with no origin. */
     private static final String ORIGIN = "https://watchnow.local/";
     /** Not playing by then: give up and keep the still. */
-    private static final long GIVE_UP_MS = 12000;
+    private static final long GIVE_UP_MS = 10000;
 
     interface Listener {
         void onPlaying();
@@ -56,13 +56,19 @@ final class SlideVideo {
         return playing;
     }
 
-    void play(String key) {
-        // The last one never got going (the show moved on first): that counts as a miss too.
-        if (loading) failures++;
-        stop();
-        if (key == null || !key.matches("[A-Za-z0-9_-]{6,20}") || failures >= 3) return;
+    /** Starts loading a trailer; false when there is none to try (the caller's show carries on as usual). */
+    boolean play(String key) {
+        if (key == null || !key.matches("[A-Za-z0-9_-]{6,20}") || failures >= 3) {
+            stop();
+            return false;
+        }
+        // Not stop(): its fade ends by blanking and removing the view, which would land on this new trailer.
+        generation++;
+        main.removeCallbacksAndMessages(null);
+        playing = false;
         int gen = generation;
         WebView w = webView();
+        w.animate().cancel();
         w.setAlpha(0f);
         if (w.getParent() == null) {
             root.addView(w, Math.min(at, root.getChildCount()), new FrameLayout.LayoutParams(
@@ -78,6 +84,7 @@ final class SlideVideo {
             stop();
             listener.onDone(false);
         }, GIVE_UP_MS);
+        return true;
     }
 
     /** Fades the trailer out and leaves the still art. */
@@ -87,8 +94,10 @@ final class SlideVideo {
         playing = false;
         if (web == null) return;
         WebView w = web;
+        int gen = generation;
         w.animate().cancel();
         w.animate().alpha(0f).setDuration(300).withEndAction(() -> {
+            if (gen != generation) return;   // a newer trailer has the view now
             w.loadUrl("about:blank");
             if (w.getParent() instanceof ViewGroup) ((ViewGroup) w.getParent()).removeView(w);
         }).start();
@@ -116,7 +125,17 @@ final class SlideVideo {
         s.setJavaScriptEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setDomStorageEnabled(true);
-        w.setWebViewClient(new WebViewClient());
+        w.setWebViewClient(new WebViewClient() {
+            @Override public void onReceivedError(WebView v, android.webkit.WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r.isForMainFrame()) Log.d(TAG, "trailer load error " + e.getErrorCode() + " " + e.getDescription());
+            }
+        });
+        w.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                Log.d(TAG, "trailer console: " + m.message());
+                return true;
+            }
+        });
         w.addJavascriptInterface(new Object() {
             @JavascriptInterface public void playing() {
                 main.post(() -> {

@@ -91,7 +91,10 @@ final class ShelfSlides {
     private SlideVideo video;
     private final Runnable startVideo = () -> {
         Slide s = slide();
-        if (s != null && !paused && !s.trailer.isEmpty() && video != null) video.play(s.trailer);
+        // While the trailer loads the slide stays put: YouTube can take longer to start than a slide lasts.
+        if (s != null && !paused && !s.trailer.isEmpty() && video != null && video.play(s.trailer)) {
+            main.removeCallbacks(advanceRef());
+        }
     };
     private final Runnable videoLong = () -> {
         if (video != null) video.stop();
@@ -137,9 +140,9 @@ final class ShelfSlides {
 
             @Override public void onDone(boolean wasPlaying) {
                 main.removeCallbacks(videoLong);
-                if (wasPlaying && !paused) {
+                if (!paused) {
                     main.removeCallbacks(advance);
-                    main.postDelayed(advance, 600);
+                    main.postDelayed(advance, wasPlaying ? 600 : 300);
                 }
             }
         });
