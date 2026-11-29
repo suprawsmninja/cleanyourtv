@@ -87,7 +87,7 @@ final class ShelfSlides {
     private int generation;
 
     /** How long a slide's trailer waits before it starts, and the longest it plays before the show moves on. */
-    private static final long VIDEO_DELAY_MS = 3000, VIDEO_MAX_MS = 45000;
+    private static final long VIDEO_DELAY_MS = 3000, VIDEO_MAX_MS = 20000;
     private SlideVideo video;
     private final Runnable startVideo = () -> {
         Slide s = slide();

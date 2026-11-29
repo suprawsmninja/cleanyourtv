@@ -96,7 +96,7 @@ final class SlideVideo {
         WebView w = web;
         int gen = generation;
         w.animate().cancel();
-        w.animate().alpha(0f).setDuration(300).withEndAction(() -> {
+        w.animate().alpha(0f).setStartDelay(0).setDuration(300).withEndAction(() -> {
             if (gen != generation) return;   // a newer trailer has the view now
             w.loadUrl("about:blank");
             if (w.getParent() instanceof ViewGroup) ((ViewGroup) w.getParent()).removeView(w);
@@ -143,7 +143,8 @@ final class SlideVideo {
                     playing = true;
                     loading = false;
                     failures = 0;
-                    web.animate().alpha(1f).setDuration(900).start();
+                    // A beat before showing it, so YouTube's opening title strip has gone.
+                    web.animate().alpha(1f).setStartDelay(1200).setDuration(900).start();
                     listener.onPlaying();
                 });
             }
@@ -167,11 +168,11 @@ final class SlideVideo {
         listener.onDone(was);
     }
 
-    /** Fills the screen like the art (cropped a little, so YouTube's title strip falls off the top), 6 s in. */
+    /** Fills the screen like the art (cropped a little, so YouTube's title strip falls off the top), 10 s in, past the studio cards. */
     private static String html(String key) {
         String origin = ORIGIN.substring(0, ORIGIN.length() - 1);
         String src = "https://www.youtube.com/embed/" + key + "?autoplay=1&mute=1&controls=0&disablekb=1&fs=0"
-                + "&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&start=6&enablejsapi=1&widgetid=1&origin=" + origin;
+                + "&iv_load_policy=3&modestbranding=1&playsinline=1&rel=0&start=10&enablejsapi=1&widgetid=1&origin=" + origin;
         return "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}"
                 + "iframe{position:absolute;border:0;pointer-events:none}</style></head><body>"

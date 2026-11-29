@@ -2385,7 +2385,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 new int[]{0xD1060406, 0x59060406, 0x00060406}, new float[]{0f, 0.42f, 0.7f}, Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         paint.setShader(new LinearGradient(0, 0, 0, h,
-                new int[]{0x00060406, 0x00060406, 0xDB060406, 0xFF060406}, new float[]{0f, 0.28f, 0.58f, 0.76f},
+                new int[]{0x00060406, 0x00060406, 0x9E060406, 0xE6060406}, new float[]{0f, 0.45f, 0.8f, 1f},
                 Shader.TileMode.CLAMP));
         canvas.drawRect(0, 0, w, h, paint);
         // The top bar's corner (weather pill, round buttons): a soft shade so they hold up over bright artwork.
