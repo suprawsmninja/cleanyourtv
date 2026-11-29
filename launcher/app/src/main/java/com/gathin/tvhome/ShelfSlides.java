@@ -50,6 +50,8 @@ final class ShelfSlides {
         String kicker = "";
         /** One of the moment's picks the slideshow opens on, ahead of the everyday mix. */
         boolean lead;
+        /** A YouTube trailer key to play behind the title, or "". */
+        String trailer = "";
         /** How bright the art is under the top bar's right-hand corner, 0..1 (set when it is shown). */
         float cornerLuma;
 
@@ -84,8 +86,32 @@ final class ShelfSlides {
     /** Bumped on every show/hide, so a late load for an app no longer focused is dropped. */
     private int generation;
 
+    /** How long a slide's trailer waits before it starts, and the longest it plays before the show moves on. */
+    private static final long VIDEO_DELAY_MS = 3000, VIDEO_MAX_MS = 45000;
+    private SlideVideo video;
+    private final Runnable startVideo = () -> {
+        Slide s = slide();
+        if (s != null && !paused && !s.trailer.isEmpty() && video != null) video.play(s.trailer);
+    };
+    private final Runnable videoLong = () -> {
+        if (video != null) video.stop();
+        main.removeCallbacks(this.advanceRef());
+        main.post(this.advanceRef());
+    };
+
+    private Runnable advanceRef() {
+        return advance;
+    }
+
+    private void stopVideo() {
+        main.removeCallbacks(startVideo);
+        main.removeCallbacks(videoLong);
+        if (video != null) video.stop();
+    }
+
     private final Runnable advance = new Runnable() {
         @Override public void run() {
+            stopVideo();
             if (current == null || current.isEmpty() || paused) return;
             index = (index + 1) % current.size();
             showSlide(generation);
@@ -100,6 +126,23 @@ final class ShelfSlides {
         int at = root.indexOfChild(above) + 1;
         root.addView(b, at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(a, at, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // The trailer goes just above the art, under the scrim and the title.
+        video = new SlideVideo(activity, root, at + 2, new SlideVideo.Listener() {
+            @Override public void onPlaying() {
+                // The show waits for the trailer, as Apple TV's does, up to a limit.
+                main.removeCallbacks(advance);
+                main.removeCallbacks(videoLong);
+                main.postDelayed(videoLong, VIDEO_MAX_MS);
+            }
+
+            @Override public void onDone(boolean wasPlaying) {
+                main.removeCallbacks(videoLong);
+                if (wasPlaying && !paused) {
+                    main.removeCallbacks(advance);
+                    main.postDelayed(advance, 600);
+                }
+            }
+        });
     }
 
     private ImageView image() {
@@ -121,6 +164,7 @@ final class ShelfSlides {
         }
         if (pkg.equals(this.pkg) && current != null && !current.isEmpty()) return true;
         this.pkg = pkg;
+        stopVideo();
         int gen = ++generation;
         main.removeCallbacks(advance);
         List<Slide> known = lists.get(pkg);
@@ -165,6 +209,7 @@ final class ShelfSlides {
     /** Left or Right on the header: the previous or next slide straight away. */
     void step(int by) {
         if (!showing()) return;
+        stopVideo();
         index = (index + by + current.size()) % current.size();
         showSlide(generation);
     }
@@ -255,6 +300,7 @@ final class ShelfSlides {
     }
 
     void hide() {
+        stopVideo();
         generation++;
         pkg = null;
         current = null;
@@ -264,6 +310,7 @@ final class ShelfSlides {
 
     void pause() {
         paused = true;
+        stopVideo();
         main.removeCallbacks(advance);
     }
 
@@ -271,9 +318,14 @@ final class ShelfSlides {
         paused = false;
         main.removeCallbacks(advance);
         if (showing()) main.postDelayed(advance, SLIDE_MS);
+        Slide s = slide();
+        main.removeCallbacks(startVideo);
+        if (s != null && !s.trailer.isEmpty()) main.postDelayed(startVideo, VIDEO_DELAY_MS);
     }
 
     void destroy() {
+        stopVideo();
+        if (video != null) video.destroy();
         main.removeCallbacks(advance);
         work.shutdownNow();
     }
@@ -336,6 +388,8 @@ final class ShelfSlides {
         listener.onSlide(s, index, current.size());
         main.removeCallbacks(advance);
         if (!paused) main.postDelayed(advance, SLIDE_MS);
+        main.removeCallbacks(startVideo);
+        if (!paused && !s.trailer.isEmpty()) main.postDelayed(startVideo, VIDEO_DELAY_MS);
     }
 
     private void fadeOut() {
@@ -352,7 +406,8 @@ final class ShelfSlides {
             if (c == null) return out;
             int iTitle = c.getColumnIndex("title"), iImage = c.getColumnIndex("image"), iLogo = c.getColumnIndex("logo"),
                     iMeta = c.getColumnIndex("meta"), iService = c.getColumnIndex("service"), iPkg = c.getColumnIndex("package"),
-                    iLink = c.getColumnIndex("link"), iKicker = c.getColumnIndex("kicker"), iLead = c.getColumnIndex("lead");
+                    iLink = c.getColumnIndex("link"), iKicker = c.getColumnIndex("kicker"), iLead = c.getColumnIndex("lead"),
+                    iTrailer = c.getColumnIndex("trailer");
             while (c.moveToNext()) {
                 String image = iImage < 0 ? null : c.getString(iImage);
                 if (image == null) continue;
@@ -361,6 +416,7 @@ final class ShelfSlides {
                 s.link = col(c, iLink);
                 s.kicker = col(c, iKicker);
                 s.lead = iLead >= 0 && c.getInt(iLead) == 1;
+                s.trailer = col(c, iTrailer);
                 out.add(s);
             }
         } catch (RuntimeException e) {
